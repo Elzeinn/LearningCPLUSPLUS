@@ -2,8 +2,29 @@
 #include <iostream>
 #include <iomanip>
 #include <cassert>
+#include <cstdint>
 
 // Inventory.cpp
+std::string GetInventoryErrorMessage(InventoryResult result)
+{
+    switch (result)
+    {
+    case InventoryResult::Success:
+        return "Berhasil";
+    case InventoryResult::InvalidItem:
+        return "Item tidak ditemukan";
+    case InventoryResult::InvalidCount:
+        return "Jumlah item tidak valid";
+    case InventoryResult::NotEnoughWeight:
+        return "Kapasitas berat tidak mencukupi";
+    case InventoryResult::NotEnoughSlots:
+        return "Slot inventaris penuh";
+    case InventoryResult::NotEnoughItem:
+        return "Jumlah item tidak mencukupi";
+    default:
+        return "Terjadi kesalahan yang tidak diketahui";
+    }
+}
 int GetEmptySlot(const Player &player)
 {
     int maxSlots = player.maxSlot;
@@ -19,112 +40,18 @@ int GetEmptySlot(const Player &player)
 
 int GetItemCount(const Player &player, const std::string &item)
 {
-    int count = 0;
-    for (auto &[slot, data] : player.inventory)
-    {
-        if (data.item == item)
-        {
-            count += data.count;
-        }
-    }
-    return count;
+    return SearchItem(player, item).totalCount;
 }
 
 bool SetMaxWeight(Player &player, int maxWeight)
 {
-    int totalWeight = player.weight + maxWeight;
-    if (maxWeight < 0)
-    {
-        return false;
-    }
-    if (totalWeight < player.weight)
+
+    if (player.weight > maxWeight)
     {
         return false;
     }
     player.maxWeight = maxWeight;
     return true;
-}
-
-bool CanCarryItem(const Player &player, const std::string &item, int count)
-{
-
-    if (!items.contains(item))
-    {
-        std::cout << "Item tidak ditemukan \n";
-        return false;
-    }
-    if (count <= 0)
-    {
-        std::cout << "Jumlah tidak bisa \n";
-        return false;
-    }
-    const Item &itemData = items.at(item);
-    int totalWeightItem = (player.weight) + (itemData.weight * count);
-
-    if (totalWeightItem > player.maxWeight)
-    {
-        std::cout << "Inventory Full\n";
-        return false; // inventory full
-    }
-    int emptySlots = player.maxSlot - static_cast<int>(player.inventory.size());
-    if (itemData.stack)
-    {
-        auto result = SearchItem(player, item);
-        return !result.slots.empty() || emptySlots >= 1;
-    }
-
-    return emptySlots >= count;
-}
-
-bool AddItem(Player &player, const std::string &item, int count)
-
-{
-
-    if (!CanCarryItem(player, item, count))
-    {
-        return false;
-    }
-    const Item &itemData = items.at(item);
-    int totalWeightItem = (player.weight) + (itemData.weight * count);
-
-    if (itemData.stack)
-    {
-        for (auto &[slot, data] : player.inventory)
-        {
-            if (data.item == item)
-            {
-                data.count += count;
-                player.weight = totalWeightItem;
-                return true;
-            }
-        }
-        int slot = GetEmptySlot(player);
-        if (slot == -1)
-        {
-            std::cout << "[ERROR] Slot penuh\n";
-            return false;
-        }
-        player.inventory[slot] = {
-            .item = item,
-            .count = count,
-            .metadata = {}};
-        player.weight = totalWeightItem;
-        return true;
-    }
-    else
-    {
-        for (int i = 0; i < count; i++)
-        {
-            int slot = GetEmptySlot(player);
-
-            player.inventory[slot] = {
-                .item = item,
-                .count = 1,
-                .metadata = {}};
-        }
-        player.weight = totalWeightItem;
-        return true;
-    };
 }
 
 ItemSearchResult SearchItem(const Player &player, const std::string &item)
@@ -133,7 +60,6 @@ ItemSearchResult SearchItem(const Player &player, const std::string &item)
 
     if (!items.contains(item))
     {
-        std::cout << "Item tidak ditemukan \n";
         return result;
     }
 
@@ -149,23 +75,106 @@ ItemSearchResult SearchItem(const Player &player, const std::string &item)
     return result;
 }
 
-bool RemoveItem(Player &player, const std::string &item, int count)
+InventoryResult CanCarryItem(const Player &player, const std::string &item, int count)
 {
+
     if (!items.contains(item))
     {
-        std::cout << "Item tidak ditemukan \n";
-        return false;
+        return InventoryResult::InvalidItem;
     }
     if (count <= 0)
     {
-        std::cout << "Jumlah tidak bisa \n";
-        return false;
+        return InventoryResult::InvalidCount;
+    }
+    const Item &itemData = items.at(item);
+    std::int64_t totalWeightItem =
+        player.weight +
+        (static_cast<std::int64_t>(itemData.weight) * count);
+
+    if (totalWeightItem > player.maxWeight)
+    {
+        return InventoryResult::NotEnoughWeight;
+    }
+    int emptySlots = player.maxSlot - static_cast<int>(player.inventory.size());
+    if (itemData.stack)
+    {
+        auto result = SearchItem(player, item);
+        return (!result.slots.empty() || emptySlots >= 1)
+                   ? InventoryResult::Success
+                   : InventoryResult::NotEnoughSlots;
+    }
+
+    return (emptySlots >= count)
+               ? InventoryResult::Success
+               : InventoryResult::NotEnoughSlots;
+}
+
+InventoryResult AddItem(Player &player, const std::string &item, int count)
+
+{
+    auto result = CanCarryItem(player, item, count);
+    if (result != InventoryResult::Success)
+    {
+        return result;
+    }
+    const Item &itemData = items.at(item);
+    std::int64_t totalWeightItem =
+        player.weight +
+        (static_cast<std::int64_t>(itemData.weight) * count);
+
+    if (itemData.stack)
+    {
+        for (auto &[slot, data] : player.inventory)
+        {
+            if (data.item == item)
+            {
+                data.count += count;
+                player.weight = totalWeightItem;
+                return InventoryResult::Success;
+            }
+        }
+        int slot = GetEmptySlot(player);
+        if (slot == -1)
+        {
+            return InventoryResult::NotEnoughSlots;
+        }
+        player.inventory[slot] = {
+            .item = item,
+            .count = count,
+            .metadata = {}};
+        player.weight = totalWeightItem;
+        return InventoryResult::Success;
+    }
+    else
+    {
+        for (int i = 0; i < count; i++)
+        {
+            int slot = GetEmptySlot(player);
+
+            player.inventory[slot] = {
+                .item = item,
+                .count = 1,
+                .metadata = {}};
+        }
+        player.weight = totalWeightItem;
+        return InventoryResult::Success;
+    };
+}
+
+InventoryResult RemoveItem(Player &player, const std::string &item, int count)
+{
+    if (!items.contains(item))
+    {
+        return InventoryResult::InvalidItem;
+    }
+    if (count <= 0)
+    {
+        return InventoryResult::InvalidCount;
     }
     auto res = SearchItem(player, item);
     if (res.totalCount < count)
     {
-        std::cout << "Jumlah item tidak mencukupi \n";
-        return false;
+        return InventoryResult::NotEnoughItem;
     }
     const Item &itemData = items.at(item);
     int remaining = count;
@@ -191,7 +200,7 @@ bool RemoveItem(Player &player, const std::string &item, int count)
         }
     }
     assert(player.weight >= 0);
-    return true;
+    return InventoryResult::Success;
 }
 
 void ShowInventory(const Player &player)

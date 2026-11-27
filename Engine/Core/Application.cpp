@@ -101,10 +101,10 @@ void Application::Run()
         }
         case 5:
         {
-            int count = CanCarryItem(player, "burger", 2);
+            auto result = CanCarryItem(player, "burger", 2);
             // std::cout << player.inventory.size() << "\n";
             // std::cout << player.maxSlot << "\n";
-            std::cout << count << "\n";
+
             break;
         }
 
