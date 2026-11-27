@@ -1,6 +1,7 @@
 #include "Inventory.h"
 #include <iostream>
 #include <iomanip>
+#include <cassert>
 
 // Inventory.cpp
 int GetEmptySlot(const Player &player)
@@ -44,8 +45,7 @@ bool SetMaxWeight(Player &player, int maxWeight)
     return true;
 }
 
-bool AddItem(Player &player, const std::string &item, int count)
-
+bool CanCarryItem(const Player &player, const std::string &item, int count)
 {
 
     if (!items.contains(item))
@@ -66,6 +66,26 @@ bool AddItem(Player &player, const std::string &item, int count)
         std::cout << "Inventory Full\n";
         return false; // inventory full
     }
+    int emptySlots = player.maxSlot - static_cast<int>(player.inventory.size());
+    if (itemData.stack)
+    {
+        auto result = SearchItem(player, item);
+        return !result.slots.empty() || emptySlots >= 1;
+    }
+
+    return emptySlots >= count;
+}
+
+bool AddItem(Player &player, const std::string &item, int count)
+
+{
+
+    if (!CanCarryItem(player, item, count))
+    {
+        return false;
+    }
+    const Item &itemData = items.at(item);
+    int totalWeightItem = (player.weight) + (itemData.weight * count);
 
     if (itemData.stack)
     {
@@ -93,12 +113,6 @@ bool AddItem(Player &player, const std::string &item, int count)
     }
     else
     {
-        int emptySlots = player.maxSlot - player.inventory.size();
-        if (emptySlots < count)
-        {
-            std::cout << "[ERROR] Slot penuh\n";
-            return false;
-        }
         for (int i = 0; i < count; i++)
         {
             int slot = GetEmptySlot(player);
@@ -176,11 +190,7 @@ bool RemoveItem(Player &player, const std::string &item, int count)
             remaining = 0;
         }
     }
-    if (player.weight < 0)
-    {
-        player.weight = 0;
-    }
-
+    assert(player.weight >= 0);
     return true;
 }
 

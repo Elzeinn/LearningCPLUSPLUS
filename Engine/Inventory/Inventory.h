@@ -47,4 +47,6 @@ void ShowInventory(const Player &player);
 bool SetMaxWeight(Player &player, int maxWeight);
 int GetItemCount(const Player &player, const std::string &item);
 
+bool CanCarryItem(const Player &player, const std::string &item, int count);
+
 ItemSearchResult SearchItem(const Player &player, const std::string &item);

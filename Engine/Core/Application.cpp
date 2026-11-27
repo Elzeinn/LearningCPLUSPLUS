@@ -34,10 +34,11 @@ void Application::Run()
     {
         std::cout << "\n=== MENU UTAMA ===\n";
         std::cout << "Berat Inventory Sekarang: " << player.weight << "/" << player.maxWeight << "\n";
-        std::cout << "1. Tambah Data\n";
-        std::cout << "2. Lihat Daftar Data\n";
+        std::cout << "1. Tambah Item\n";
+        std::cout << "2. Lihat Daftar Item\n";
         std::cout << "3. Set Berat Inventory\n";
-        std::cout << "4. Debug Data\n";
+        std::cout << "4. Hapus Item\n";
+        std::cout << "5. Debug Item\n";
         std::cout << "0. Keluar\n";
         std::cout << "Pilih: ";
         if (!(std::cin >> pilihan))
@@ -82,7 +83,25 @@ void Application::Run()
         }
         case 4:
         {
-            int count = GetItemCount(player, "water");
+            std::string nama;
+            int jumlah;
+
+            std::cout << "Masukkan nama: ";
+            std::cin >> nama;
+            std::cout << "Masukkan jumlah: ";
+            std::cin >> jumlah;
+            bool status = RemoveItem(player, nama, jumlah);
+            if (!status)
+            {
+
+                break;
+            }
+            std::cout << "Berhasil memproses " << nama << " (" << jumlah << ")\n";
+            break;
+        }
+        case 5:
+        {
+            int count = CanCarryItem(player, "burger", 2);
             // std::cout << player.inventory.size() << "\n";
             // std::cout << player.maxSlot << "\n";
             std::cout << count << "\n";
