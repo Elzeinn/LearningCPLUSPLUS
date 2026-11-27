@@ -1,4 +1,5 @@
 #include "../Engine/Core/Application.h"
+#include <raylib.h>
 #include <iostream>
 
 int main()
@@ -8,7 +9,6 @@ int main()
     app.Initialize();
     app.Run();
     app.Shutdown();
-    std::cout << "\nPress Enter to exit...";
-    std::cin.get();
+
     return 0;
 }
