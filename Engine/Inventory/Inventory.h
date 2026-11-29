@@ -62,7 +62,7 @@ bool SetMaxWeight(Player &player, int maxWeight);
 int GetItemCount(const Player &player, const std::string &item, const std::optional<Metadata> &metadata = std::nullopt);
 
 InventoryResult CanCarryItem(const Player &player, const std::string &item, int count, const Metadata &metadata = {});
-
+InventoryResult MoveSlot(Player &player, int fromSlot, int toSlot);
 ItemSearchResult SearchItem(const Player &player, const std::string &item, const std::optional<Metadata> &metadata = std::nullopt);
 std::string GetInventoryErrorMessage(InventoryResult result);
 std::optional<Metadata> GetMetadata(const Player &player, int slot);

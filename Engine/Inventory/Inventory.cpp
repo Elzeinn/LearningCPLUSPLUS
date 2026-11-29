@@ -6,6 +6,7 @@
 #include <sstream>
 #include <type_traits>
 #include <optional>
+#include <utility>
 // Inventory.cpp
 std::string GetInventoryErrorMessage(InventoryResult result)
 {
@@ -64,6 +65,45 @@ std::optional<Metadata> GetMetadata(const Player &player, int slot)
         return std::nullopt;
     }
     return it->second.metadata;
+}
+
+InventoryResult MoveSlot(Player &player, int fromSlot, int toSlot)
+{
+    if (toSlot < 1 || toSlot > player.maxSlot)
+    {
+        return InventoryResult::InvalidSlot;
+    }
+
+    auto itFrom = player.inventory.find(fromSlot);
+    if (itFrom == player.inventory.end())
+    {
+        return InventoryResult::InvalidSlot;
+    }
+
+    if (fromSlot == toSlot)
+    {
+        return InventoryResult::Success;
+    }
+
+    auto itTo = player.inventory.find(toSlot);
+
+    if (itTo == player.inventory.end())
+    {
+        player.inventory[toSlot] = std::move(itFrom->second);
+        player.inventory.erase(itFrom);
+        return InventoryResult::Success;
+    }
+
+    const Item &itemData = items.at(itFrom->second.item);
+    if (itFrom->second.item == itTo->second.item && itemData.stack && itFrom->second.metadata == itTo->second.metadata)
+    {
+        itTo->second.count += itFrom->second.count;
+        player.inventory.erase(itFrom);
+        return InventoryResult::Success;
+    }
+
+    std::swap(itFrom->second, itTo->second);
+    return InventoryResult::Success;
 }
 
 InventoryResult SetMetadata(Player &player, int slot, const Metadata &metadata)
