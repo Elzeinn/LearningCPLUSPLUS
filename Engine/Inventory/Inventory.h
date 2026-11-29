@@ -3,6 +3,7 @@
 #include <variant>
 #include <unordered_map>
 #include <vector>
+#include <optional>
 // Inventory.h
 
 enum class InventoryResult
@@ -13,15 +14,17 @@ enum class InventoryResult
     NotEnoughWeight,
     NotEnoughSlots,
     NotEnoughItem,
+    InvalidSlot,
 };
 
 using MetadataValue = std::variant<int, float, std::string, bool>;
+using Metadata = std::unordered_map<std::string, MetadataValue>;
 struct InventoryItem
 {
     std::string item;
     int count = 0;
 
-    std::unordered_map<std::string, MetadataValue> metadata;
+    Metadata metadata;
 };
 
 struct Item
@@ -52,13 +55,15 @@ inline std::unordered_map<std::string, Item> items = {
     {"burger", {.name = "burger", .label = "Burger", .description = "Makanan", .stack = true, .weight = 4000}},
     {"water", {.name = "water", .label = "Water", .description = "Minuman", .weight = 2000}}};
 int GetEmptySlot(const Player &player);
-InventoryResult AddItem(Player &player, const std::string &item, int count);
-InventoryResult RemoveItem(Player &player, const std::string &item, int count);
+InventoryResult AddItem(Player &player, const std::string &item, int count, const Metadata &metadata = {});
+InventoryResult RemoveItem(Player &player, const std::string &item, int count, const std::optional<Metadata> &metadata = std::nullopt);
 void ShowInventory(const Player &player);
 bool SetMaxWeight(Player &player, int maxWeight);
-int GetItemCount(const Player &player, const std::string &item);
+int GetItemCount(const Player &player, const std::string &item, const std::optional<Metadata> &metadata = std::nullopt);
 
-InventoryResult CanCarryItem(const Player &player, const std::string &item, int count);
+InventoryResult CanCarryItem(const Player &player, const std::string &item, int count, const Metadata &metadata = {});
 
-ItemSearchResult SearchItem(const Player &player, const std::string &item);
+ItemSearchResult SearchItem(const Player &player, const std::string &item, const std::optional<Metadata> &metadata = std::nullopt);
 std::string GetInventoryErrorMessage(InventoryResult result);
+std::optional<Metadata> GetMetadata(const Player &player, int slot);
+InventoryResult SetMetadata(Player &player, int slot, const Metadata &metadata);

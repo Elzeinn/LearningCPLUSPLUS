@@ -59,11 +59,11 @@ void Application::Run()
             std::cin >> nama;
             std::cout << "Masukkan jumlah: ";
             std::cin >> jumlah;
-            bool status = AddItem(player, nama, jumlah);
-            if (!status)
+            InventoryResult res = AddItem(player, nama, jumlah, {{"quality", 50}, {"expired", false}});
+            ;
+            if (res != InventoryResult::Success)
             {
-
-                break;
+                std::cout << GetInventoryErrorMessage(res) << "\n";
             }
             std::cout << "Berhasil memproses " << nama << " (" << jumlah << ")\n";
             break;
@@ -90,20 +90,16 @@ void Application::Run()
             std::cin >> nama;
             std::cout << "Masukkan jumlah: ";
             std::cin >> jumlah;
-            bool status = RemoveItem(player, nama, jumlah);
-            if (!status)
+            InventoryResult res = RemoveItem(player, nama, jumlah);
+            if (res != InventoryResult::Success)
             {
-
-                break;
+                std::cout << GetInventoryErrorMessage(res) << "\n";
             }
             std::cout << "Berhasil memproses " << nama << " (" << jumlah << ")\n";
             break;
         }
         case 5:
         {
-            auto result = CanCarryItem(player, "burger", 2);
-            // std::cout << player.inventory.size() << "\n";
-            // std::cout << player.maxSlot << "\n";
 
             break;
         }

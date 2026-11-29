@@ -3,7 +3,9 @@
 #include <iomanip>
 #include <cassert>
 #include <cstdint>
-
+#include <sstream>
+#include <type_traits>
+#include <optional>
 // Inventory.cpp
 std::string GetInventoryErrorMessage(InventoryResult result)
 {
@@ -38,9 +40,9 @@ int GetEmptySlot(const Player &player)
     return -1;
 }
 
-int GetItemCount(const Player &player, const std::string &item)
+int GetItemCount(const Player &player, const std::string &item, const std::optional<Metadata> &metadata)
 {
-    return SearchItem(player, item).totalCount;
+    return SearchItem(player, item, metadata).totalCount;
 }
 
 bool SetMaxWeight(Player &player, int maxWeight)
@@ -54,7 +56,28 @@ bool SetMaxWeight(Player &player, int maxWeight)
     return true;
 }
 
-ItemSearchResult SearchItem(const Player &player, const std::string &item)
+std::optional<Metadata> GetMetadata(const Player &player, int slot)
+{
+    auto it = player.inventory.find(slot);
+    if (it == player.inventory.end())
+    {
+        return std::nullopt;
+    }
+    return it->second.metadata;
+}
+
+InventoryResult SetMetadata(Player &player, int slot, const Metadata &metadata)
+{
+    auto it = player.inventory.find(slot);
+    if (it == player.inventory.end())
+    {
+        return InventoryResult::InvalidSlot;
+    }
+    it->second.metadata = metadata;
+    return InventoryResult::Success;
+}
+
+ItemSearchResult SearchItem(const Player &player, const std::string &item, const std::optional<Metadata> &metadata)
 {
     ItemSearchResult result;
 
@@ -65,17 +88,22 @@ ItemSearchResult SearchItem(const Player &player, const std::string &item)
 
     for (const auto &[slot, data] : player.inventory)
     {
-        if (data.item == item)
+        if (data.item != item)
         {
-            result.slots.push_back(slot);
-            result.totalCount += data.count;
+            continue;
         }
+        if (metadata.has_value() && data.metadata != *metadata)
+        {
+            continue;
+        }
+        result.slots.push_back(slot);
+        result.totalCount += data.count;
     }
 
     return result;
 }
 
-InventoryResult CanCarryItem(const Player &player, const std::string &item, int count)
+InventoryResult CanCarryItem(const Player &player, const std::string &item, int count, const Metadata &metadata)
 {
 
     if (!items.contains(item))
@@ -98,8 +126,15 @@ InventoryResult CanCarryItem(const Player &player, const std::string &item, int 
     int emptySlots = player.maxSlot - static_cast<int>(player.inventory.size());
     if (itemData.stack)
     {
-        auto result = SearchItem(player, item);
-        return (!result.slots.empty() || emptySlots >= 1)
+        for (const auto &[slot, data] : player.inventory)
+        {
+            if (data.item == item && data.metadata == metadata)
+            {
+                return InventoryResult::Success;
+            }
+        }
+
+        return (emptySlots >= 1)
                    ? InventoryResult::Success
                    : InventoryResult::NotEnoughSlots;
     }
@@ -109,10 +144,10 @@ InventoryResult CanCarryItem(const Player &player, const std::string &item, int 
                : InventoryResult::NotEnoughSlots;
 }
 
-InventoryResult AddItem(Player &player, const std::string &item, int count)
+InventoryResult AddItem(Player &player, const std::string &item, int count, const Metadata &metadata)
 
 {
-    auto result = CanCarryItem(player, item, count);
+    auto result = CanCarryItem(player, item, count, metadata);
     if (result != InventoryResult::Success)
     {
         return result;
@@ -126,10 +161,10 @@ InventoryResult AddItem(Player &player, const std::string &item, int count)
     {
         for (auto &[slot, data] : player.inventory)
         {
-            if (data.item == item)
+            if (data.item == item && data.metadata == metadata)
             {
                 data.count += count;
-                player.weight = totalWeightItem;
+                player.weight = static_cast<int>(totalWeightItem);
                 return InventoryResult::Success;
             }
         }
@@ -141,8 +176,8 @@ InventoryResult AddItem(Player &player, const std::string &item, int count)
         player.inventory[slot] = {
             .item = item,
             .count = count,
-            .metadata = {}};
-        player.weight = totalWeightItem;
+            .metadata = metadata};
+        player.weight = static_cast<int>(totalWeightItem);
         return InventoryResult::Success;
     }
     else
@@ -154,14 +189,14 @@ InventoryResult AddItem(Player &player, const std::string &item, int count)
             player.inventory[slot] = {
                 .item = item,
                 .count = 1,
-                .metadata = {}};
+                .metadata = metadata};
         }
-        player.weight = totalWeightItem;
+        player.weight = static_cast<int>(totalWeightItem);
         return InventoryResult::Success;
     };
 }
 
-InventoryResult RemoveItem(Player &player, const std::string &item, int count)
+InventoryResult RemoveItem(Player &player, const std::string &item, int count, const std::optional<Metadata> &metadata)
 {
     if (!items.contains(item))
     {
@@ -171,7 +206,7 @@ InventoryResult RemoveItem(Player &player, const std::string &item, int count)
     {
         return InventoryResult::InvalidCount;
     }
-    auto res = SearchItem(player, item);
+    auto res = SearchItem(player, item, metadata);
     if (res.totalCount < count)
     {
         return InventoryResult::NotEnoughItem;
@@ -203,6 +238,44 @@ InventoryResult RemoveItem(Player &player, const std::string &item, int count)
     return InventoryResult::Success;
 }
 
+std::string FormatMetadata(const Metadata &metadata)
+{
+    std::ostringstream output;
+
+    output << "{";
+
+    bool first = true;
+
+    for (const auto &[key, value] : metadata)
+    {
+        if (!first)
+        {
+            output << ", ";
+        }
+
+        output << key << " = ";
+
+        std::visit([&output](const auto &data)
+                   {
+            using T = std::decay_t<decltype(data)>;
+
+            if constexpr (std::is_same_v<T, std::string>)
+            {
+                output << std::quoted(data);
+            }
+            else
+            {
+                output << std::boolalpha << data;
+            } }, value);
+
+        first = false;
+    }
+
+    output << "}";
+
+    return output.str();
+}
+
 void ShowInventory(const Player &player)
 {
     std::cout << "\n========== AETHER INVENTORY ==========\n";
@@ -225,9 +298,10 @@ void ShowInventory(const Player &player)
               << std::setw(15) << "Unit Weight"
               << std::setw(15) << "Total Weight"
               << std::setw(8) << "Stack"
+              << "Metadata"
               << "\n";
 
-    std::cout << std::string(86, '-') << "\n";
+    std::cout << std::string(130, '-') << "\n";
 
     for (int slot = 1; slot <= player.maxSlot; slot++)
     {
@@ -235,6 +309,12 @@ void ShowInventory(const Player &player)
         {
             std::cout << std::setw(8) << slot
                       << std::setw(15) << "[Empty]"
+                      << std::setw(15) << "-"
+                      << std::setw(10) << "-"
+                      << std::setw(15) << "-"
+                      << std::setw(15) << "-"
+                      << std::setw(8) << "-"
+                      << "{}"
                       << "\n";
 
             continue;
@@ -250,10 +330,11 @@ void ShowInventory(const Player &player)
                   << std::setw(15) << itemData.weight
                   << std::setw(15) << itemData.weight * data.count
                   << std::setw(8) << (itemData.stack ? "Yes" : "No")
+                  << FormatMetadata(data.metadata)
                   << "\n";
     }
 
-    std::cout << std::string(86, '-') << "\n";
+    std::cout << std::string(130, '-') << "\n";
 
     std::cout << "Available slots: "
               << player.maxSlot - player.inventory.size()
