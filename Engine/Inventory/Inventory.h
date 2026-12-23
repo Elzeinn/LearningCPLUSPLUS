@@ -65,5 +65,7 @@ InventoryResult CanCarryItem(const Player &player, const std::string &item, int 
 InventoryResult MoveSlot(Player &player, int fromSlot, int toSlot);
 ItemSearchResult SearchItem(const Player &player, const std::string &item, const std::optional<Metadata> &metadata = std::nullopt);
 std::string GetInventoryErrorMessage(InventoryResult result);
+std::string FormatMetadata(const Metadata &metadata);
 std::optional<Metadata> GetMetadata(const Player &player, int slot);
 InventoryResult SetMetadata(Player &player, int slot, const Metadata &metadata);
+std::int64_t CalculateWeight(const Player &player);

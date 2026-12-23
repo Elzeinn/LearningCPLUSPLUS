@@ -100,7 +100,9 @@ void Application::Run()
         }
         case 5:
         {
-
+            int *address = &player.weight;
+            std::cout << address << " | " << *address;
+            // *address = 12345;
             break;
         }
 

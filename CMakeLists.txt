@@ -26,3 +26,13 @@ target_link_libraries(AetherSandbox PRIVATE raylib)
 target_include_directories(AetherSandbox PRIVATE
     Engine/Core
 )
+
+add_executable(MemWrite
+    Tools/MemWrite.cpp
+)
+add_executable(Test
+    Tools/Test.cpp
+)
+add_executable(ByteTask
+    Tools/ByteTask.cpp
+)
