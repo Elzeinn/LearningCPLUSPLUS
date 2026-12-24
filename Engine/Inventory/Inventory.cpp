@@ -59,11 +59,6 @@ bool SetMaxWeight(Player &player, int maxWeight)
     return true;
 }
 
-// bool ValidateInventory(const Player &player)
-// {
-
-// }
-
 std::int64_t CalculateWeight(const Player &player)
 {
     std::int64_t total = 0;
@@ -208,17 +203,14 @@ InventoryResult CanCarryItem(const Player &player, const std::string &item, int 
 }
 
 InventoryResult AddItem(Player &player, const std::string &item, int count, const Metadata &metadata)
-
 {
-    auto result = CanCarryItem(player, item, count, metadata);
-    if (result != InventoryResult::Success)
+    if (auto result = CanCarryItem(player, item, count, metadata); result != InventoryResult::Success)
     {
         return result;
     }
+
     const Item &itemData = items.at(item);
-    std::int64_t totalWeightItem =
-        player.weight +
-        (static_cast<std::int64_t>(itemData.weight) * count);
+    const int emptySlots = player.maxSlot - static_cast<int>(player.inventory.size());
 
     if (itemData.stack)
     {
@@ -227,42 +219,41 @@ InventoryResult AddItem(Player &player, const std::string &item, int count, cons
             if (data.item == item && data.metadata == metadata)
             {
                 data.count += count;
-                player.weight = static_cast<int>(totalWeightItem);
+                player.weight += itemData.weight * count;
                 assert(CalculateWeight(player) == player.weight);
                 return InventoryResult::Success;
             }
         }
-        int slot = GetEmptySlot(player);
-        if (slot == -1)
+
+        if (emptySlots < 1)
         {
             return InventoryResult::NotEnoughSlots;
         }
-        player.inventory[slot] = {
+
+        player.inventory[GetEmptySlot(player)] = {
             .item = item,
             .count = count,
             .metadata = metadata};
-        player.weight = static_cast<int>(totalWeightItem);
-        assert(CalculateWeight(player) == player.weight);
-        return InventoryResult::Success;
     }
     else
     {
+        if (emptySlots < count)
+        {
+            return InventoryResult::NotEnoughSlots;
+        }
+
         for (int i = 0; i < count; i++)
         {
-            int slot = GetEmptySlot(player);
-            if (slot == -1)
-            {
-                return InventoryResult::NotEnoughSlots;
-            }
-            player.inventory[slot] = {
+            player.inventory[GetEmptySlot(player)] = {
                 .item = item,
                 .count = 1,
                 .metadata = metadata};
         }
-        player.weight = static_cast<int>(totalWeightItem);
-        assert(CalculateWeight(player) == player.weight);
-        return InventoryResult::Success;
-    };
+    }
+
+    player.weight += static_cast<std::int64_t>(itemData.weight) * count;
+    assert(CalculateWeight(player) == player.weight);
+    return InventoryResult::Success;
 }
 
 InventoryResult RemoveItem(Player &player, const std::string &item, int count, const std::optional<Metadata> &metadata)
@@ -300,7 +291,7 @@ InventoryResult RemoveItem(Player &player, const std::string &item, int count, c
         else
         {
             invItem.count -= remaining;
-            player.weight -= itemData.weight * remaining;
+            player.weight -= static_cast<std::int64_t>(itemData.weight) * remaining;
             remaining = 0;
         }
     }

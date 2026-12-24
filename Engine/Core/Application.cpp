@@ -100,9 +100,10 @@ void Application::Run()
         }
         case 5:
         {
-            int *address = &player.weight;
-            std::cout << address << " | " << *address;
-            // *address = 12345;
+            // int *address = &player.weight;
+            // std::cout << address << " | " << *address;
+            // // *address = 12345;
+            std::cout << player.inventory.size();
             break;
         }
 
