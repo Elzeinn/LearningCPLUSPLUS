@@ -69,3 +69,5 @@ std::string FormatMetadata(const Metadata &metadata);
 std::optional<Metadata> GetMetadata(const Player &player, int slot);
 InventoryResult SetMetadata(Player &player, int slot, const Metadata &metadata);
 std::int64_t CalculateWeight(const Player &player);
+InventoryResult RemoveItemFromSlot(Player &player, int slot, int count);
+InventoryResult SetDurability(Player &player, int slot, int durability);

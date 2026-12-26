@@ -7,6 +7,7 @@
 #include <type_traits>
 #include <optional>
 #include <utility>
+#include <algorithm>
 // Inventory.cpp
 std::string GetInventoryErrorMessage(InventoryResult result)
 {
@@ -121,6 +122,36 @@ InventoryResult MoveSlot(Player &player, int fromSlot, int toSlot)
     }
 
     std::swap(itFrom->second, itTo->second);
+    return InventoryResult::Success;
+}
+
+InventoryResult SetDurability(Player &player, int slot, int durability)
+
+{
+    if (slot < 1 || slot > player.maxSlot)
+    {
+        return InventoryResult::InvalidSlot;
+    }
+    auto itFrom = player.inventory.find(slot);
+    if (itFrom == player.inventory.end())
+    {
+        return InventoryResult::InvalidSlot;
+    }
+    auto &meta = itFrom->second.metadata;
+    auto itDur = meta.find("durability");
+    if (itDur == meta.end())
+    {
+        return InventoryResult::InvalidItem;
+    }
+    if (!std::holds_alternative<int>(itDur->second))
+    {
+        return InventoryResult::InvalidItem;
+    }
+    auto *dur = std::get_if<int>(&itDur->second);
+    if (dur == nullptr)
+        return InventoryResult::InvalidItem;
+    *dur = std::clamp(durability, 0, 100);
+
     return InventoryResult::Success;
 }
 
@@ -295,6 +326,43 @@ InventoryResult RemoveItem(Player &player, const std::string &item, int count, c
             remaining = 0;
         }
     }
+    assert(CalculateWeight(player) == player.weight);
+    return InventoryResult::Success;
+}
+
+InventoryResult RemoveItemFromSlot(Player &player, int slot, int count)
+{
+    if (slot < 1 || slot > player.maxSlot)
+    {
+        return InventoryResult::InvalidSlot;
+    }
+    if (count <= 0)
+    {
+        return InventoryResult::InvalidCount;
+    }
+
+    auto itFrom = player.inventory.find(slot);
+    if (itFrom == player.inventory.end())
+    {
+        return InventoryResult::InvalidSlot;
+    }
+    if (itFrom->second.count < count)
+    {
+        return InventoryResult::NotEnoughItem;
+    }
+
+    const int itemWeight = items.at(itFrom->second.item).weight;
+
+    if (itFrom->second.count == count)
+    {
+        player.inventory.erase(itFrom);
+    }
+    else
+    {
+        itFrom->second.count -= count;
+    }
+
+    player.weight -= static_cast<std::int64_t>(itemWeight) * count;
     assert(CalculateWeight(player) == player.weight);
     return InventoryResult::Success;
 }

@@ -198,6 +198,81 @@ void TestAddStackMerge()
     assert(CalculateWeight(player) == player.weight);
 }
 
+void TestRemoveItemFromSlot()
+{
+    auto makeBasePlayer = []() -> Player
+    {
+        return {
+            .name = "Elzein",
+            .inventory = {
+                {1, {.item = "burger", .count = 2, .metadata = {{"quality", 50}, {"expired", false}}}},
+            },
+            .maxSlot = 10,
+            .weight = 8000,
+            .maxWeight = 20000,
+        };
+    };
+    {
+        Player player = makeBasePlayer();
+        auto res = RemoveItemFromSlot(player, 1, 1);
+        assert(res == InventoryResult::Success);
+        assert(player.inventory.contains(1));
+        assert(player.inventory.at(1).count == 1);
+        assert(player.weight == 4000);
+    }
+
+    {
+        Player player = makeBasePlayer();
+        auto res = RemoveItemFromSlot(player, 1, 2);
+        assert(res == InventoryResult::Success);
+        assert(!player.inventory.contains(1));
+        assert(player.weight == 0);
+    }
+
+    {
+        Player player = makeBasePlayer();
+        auto res = RemoveItemFromSlot(player, 1, 3);
+        assert(res == InventoryResult::NotEnoughItem);
+        assert(player.inventory.contains(1));
+        assert(player.inventory.at(1).count == 2);
+        assert(player.weight == 8000);
+    }
+
+    {
+        Player player = makeBasePlayer();
+        auto res = RemoveItemFromSlot(player, 2, 1);
+        assert(res == InventoryResult::InvalidSlot);
+        assert(player.inventory.size() == 1);
+        assert(player.weight == 8000);
+    }
+
+    {
+        Player player = makeBasePlayer();
+        assert(RemoveItemFromSlot(player, 0, 1) == InventoryResult::InvalidSlot);
+        assert(RemoveItemFromSlot(player, player.maxSlot + 1, 1) == InventoryResult::InvalidSlot);
+        assert(player.weight == 8000);
+    }
+
+    {
+        Player player = makeBasePlayer();
+        assert(RemoveItemFromSlot(player, 1, 0) == InventoryResult::InvalidCount);
+        assert(RemoveItemFromSlot(player, 1, -1) == InventoryResult::InvalidCount);
+        assert(player.inventory.at(1).count == 2);
+        assert(player.weight == 8000);
+    }
+
+    {
+        Player player = makeBasePlayer();
+        const int waterWeight = items.at("water").weight;
+        player.inventory[2] = {.item = "water", .count = 1, .metadata = {}};
+        player.weight += waterWeight;
+
+        auto res = RemoveItemFromSlot(player, 2, 1);
+        assert(res == InventoryResult::Success);
+        assert(!player.inventory.contains(2));
+        assert(player.weight == 8000);
+    }
+}
 int main()
 {
 
@@ -207,7 +282,7 @@ int main()
     TestMoveToEmpty();
     TestMoveMergeStack();
     TestAddStackMerge();
-
+    TestRemoveItemFromSlot();
     TestAddSuccess();
     TestAddOverweight();
     TestInvalidItem();
